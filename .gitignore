@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.vscode/
+.publish-stock/
+.env
+.env.*
+.streamlit/secrets.toml
+*.py[cod]

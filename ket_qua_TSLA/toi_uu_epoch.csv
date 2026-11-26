@@ -1,0 +1,3 @@
+Model,Last_fit_target,Best_epoch,Epochs_run,Val_loss
+LSTM,2025-12-29,1,13,1.1312916278839111
+TFT,2025-12-29,2,14,1.129377007484436

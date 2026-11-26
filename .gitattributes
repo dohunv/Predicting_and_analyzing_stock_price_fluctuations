@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.png binary
+# This snapshot is verified by byte-level SHA-256 in the TSLA notebook.
+ket_qua_TSLA/TSLA_Yahoo_5y.csv -text
