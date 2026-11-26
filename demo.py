@@ -194,6 +194,11 @@ st.markdown(
 # HELPER FUNCTIONS
 # =====================================================
 US_TICKERS = {"SPY", "AAPL", "MSFT", "NVDA", "TSLA", "VFS"}
+TSLA_TEST_SOURCE = "TSLA 5 năm (bản test)"
+TSLA_RESULTS_DIR = Path(__file__).parent / "ket_qua_TSLA"
+TSLA_THRESHOLD_VARIANT = "Hiệu chỉnh ngưỡng (so sánh trước–sau)"
+BEFORE_THRESHOLD = "Trước hiệu chỉnh ngưỡng"
+AFTER_THRESHOLD = "Sau hiệu chỉnh ngưỡng"
 
 
 def normalize_ticker_list(text: str):
@@ -381,7 +386,8 @@ def make_prediction_chart(df, backtest, latest_info, ticker, interval):
 
 
 MODEL_COLORS = {"LSTM": "#007568", "TFT": "#ad461e", "Linear Regression": "#4766ab",
-                "Random Forest": "#8247a0", "XGBoost": "#a67604", BASELINE: "#737b85"}
+                "Random Forest": "#8247a0", "XGBoost": "#a67604", BASELINE: "#737b85",
+                BEFORE_THRESHOLD: "#758498", AFTER_THRESHOLD: "#007568"}
 
 
 def direction(values):
@@ -410,8 +416,12 @@ def compare_path(model, sessions, origin, truth):
     else:
         path = detail.loc[detail.Origin.eq(origin), ["Step", "Pred_price", "Pred_leg"]].copy()
         path["Pred_return_pct"] = 100 * np.expm1(path.pop("Pred_leg"))
+    return score_session_path(model, path, truth)
+
+
+def score_session_path(label, path, truth):
     rows = truth.merge(path, on="Step", validate="one_to_one")
-    rows["Model"] = model
+    rows["Model"] = label
     rows["Pred_direction"] = direction(rows.Pred_return_pct)
     rows["Error"] = rows.Pred_price - rows.Actual
     rows["Error_pct"] = 100 * rows.Error / rows.Actual
@@ -438,7 +448,8 @@ def session_chart(ticker, primary, origin, close, comparison):
             name=model, x=[0, *rows.Step], y=[close, *rows.Pred_price],
             mode="lines+markers+text" if focus else "lines+markers",
             text=["", *labels[1:]], textposition="top center",
-            line=dict(color=MODEL_COLORS[model], width=3 if focus else 1.7, dash="dot"),
+            line=dict(color=MODEL_COLORS[model], width=3 if focus else 1.7,
+                      dash="solid" if model == AFTER_THRESHOLD else "dot"),
             marker=dict(size=10 if focus else 6,
                         symbol=["circle", *rows.Pred_direction.map(
                             {"Tăng": "triangle-up", "Giảm": "triangle-down", "Đi ngang": "diamond"})]),
@@ -492,6 +503,71 @@ def single_session_chart(ticker, origin, rows):
     return fig
 
 
+def show_session_comparison_table(comparison, label="Mô hình"):
+    st.markdown("**Đối chiếu từng phiên**")
+    st.caption("Lệch giá bằng giá dự báo trừ giá thực tế. Chiều ở +2 so với +1, chiều ở +3 so với +2.")
+    columns = {"Step": "Phiên", "Target": "Ngày", "Model": label, "Actual": "Giá thực tế",
+               "Pred_price": "Giá dự báo", "Error": "Lệch giá", "Error_pct": "Lệch (%)",
+               "Actual_direction": "Chiều thực tế", "Pred_direction": "Chiều dự báo", "Verdict": "Đúng / sai"}
+    table = comparison.sort_values("Step", kind="stable")[list(columns)].rename(columns=columns)
+    table["Phiên"] = "+" + table["Phiên"].astype(str)
+    table["Ngày"] = pd.to_datetime(table["Ngày"]).dt.strftime("%d/%m/%Y")
+    formats = {c: st.column_config.NumberColumn(format="%.4f") for c in
+               ["Giá thực tế", "Giá dự báo", "Lệch giá", "Lệch (%)"]}
+    st.dataframe(table, column_config=formats, width="stretch", hide_index=True)
+
+
+def show_tsla_threshold_comparison(frame, model):
+    st.subheader(f"TSLA · {model} trước và sau hiệu chỉnh ngưỡng")
+    st.caption("Dự báo test đã lưu từ notebook TSLA. Hai phiên bản dùng cùng một mô hình, "
+               "với ngưỡng 0 hoặc ngưỡng chọn bằng balanced accuracy trên validation.")
+    try:
+        predictions = pd.read_csv(TSLA_RESULTS_DIR / "nguong_du_bao_test.csv", parse_dates=["Origin", "Target"])
+        cutoffs = pd.read_csv(TSLA_RESULTS_DIR / "nguong_can_bang_validation.csv")
+    except (OSError, ValueError) as exc:
+        st.error(f"Không đọc được kết quả test TSLA. {exc}")
+        return
+    model_predictions = predictions.loc[predictions.Model.eq(model)]
+    if model_predictions.empty:
+        st.error(f"Chưa có dự báo test TSLA cho {model}.")
+        return
+    origins = model_predictions.Origin.drop_duplicates().sort_values(ascending=False).tolist()
+    example = pd.Timestamp("2026-05-14")
+    origin = st.selectbox("Phiên gốc · TSLA", origins, index=origins.index(example) if example in origins else 0,
+                          format_func=lambda d: d.strftime("%d/%m/%Y"), key="tsla_threshold_origin")
+    close, truth = observed_path(frame, origin, "TSLA")
+    day = model_predictions.loc[model_predictions.Origin.eq(origin)].sort_values("Step")
+    observed = truth.set_index("Step").loc[day.Step]
+    if (not np.array_equal(observed.Target.to_numpy(), day.Target.to_numpy())
+            or not np.allclose(observed.Actual, day.Actual_price)
+            or not np.allclose(close, day.Origin_close)):
+        st.error("Ngày giao dịch hoặc giá thực tế không khớp với bản TSLA dùng để kiểm thử.")
+        return
+
+    paths = []
+    for stage, label in [("before", BEFORE_THRESHOLD), ("after", AFTER_THRESHOLD)]:
+        path = day[["Step", f"Pred_price_{stage}"]].rename(columns={f"Pred_price_{stage}": "Pred_price"})
+        path["Pred_return_pct"] = 100 * np.expm1(day[f"Pred_leg_{stage}"])
+        paths.append(score_session_path(label, path, truth))
+    comparison = pd.concat(paths, ignore_index=True)
+    if len(day) < STEPS:
+        st.caption(f"Có {len(day)}/{STEPS} phiên đã chốt giá trong bản dữ liệu đến {frame.Date.iloc[-1]:%d/%m/%Y}.")
+    all_sessions = "Tất cả phiên có dữ liệu"
+    horizon = st.radio("Phiên đối chiếu · TSLA", [all_sessions, *day.Step.tolist()],
+                       format_func=lambda h: all_sessions if h == all_sessions else f"Phiên +{h}",
+                       horizontal=True, key="tsla_threshold_horizon")
+    if horizon == all_sessions:
+        figure = session_chart("TSLA", AFTER_THRESHOLD, origin, close, comparison)
+    else:
+        comparison = comparison.loc[comparison.Step.eq(horizon)]
+        figure = single_session_chart("TSLA", origin, comparison)
+    st.plotly_chart(figure, width="stretch")
+    show_session_comparison_table(comparison, label="Phiên bản")
+    model_cutoffs = cutoffs.loc[cutoffs.Model.eq(model)].sort_values("Step")
+    thresholds = "  ·  ".join(f"+{row.Step} {row.Threshold_bps:.2f}" for row in model_cutoffs.itertuples())
+    st.caption(f"Ngưỡng {model} trên log-lợi suất dự báo, tính theo điểm cơ bản · {thresholds}.")
+
+
 def show_three_sessions(ticker, model, frame, item):
     sessions = item["sessions"]
     detail, stats, _, selection, relative = sessions
@@ -530,18 +606,7 @@ def show_three_sessions(ticker, model, frame, item):
     if truth.Target.isna().any():
         st.caption("Lịch sàn chưa xác định cho ngày tương lai. Trục ngang hiển thị thứ tự phiên.")
     if origin != last.Date:
-        st.markdown("**Đối chiếu từng phiên**")
-        st.caption("Lệch giá = dự báo − thực tế. Chiều ở +2 so với +1, chiều ở +3 so với +2. "
-                   "Mỗi mô hình dùng đường giá dự báo của chính nó để xác định chiều.")
-        columns = {"Step":"Phiên", "Target":"Ngày", "Model":"Mô hình", "Actual":"Giá thực tế",
-                   "Pred_price":"Giá dự báo", "Error":"Lệch giá", "Error_pct":"Lệch (%)",
-                   "Actual_direction":"Chiều thực tế", "Pred_direction":"Chiều dự báo", "Verdict":"Đúng / sai"}
-        table = comparison.sort_values("Step", kind="stable")[list(columns)].rename(columns=columns)
-        table["Phiên"] = "+" + table["Phiên"].astype(str)
-        table["Ngày"] = pd.to_datetime(table["Ngày"]).dt.strftime("%d/%m/%Y")
-        formats = {c:st.column_config.NumberColumn(format="%.4f") for c in
-                   ["Giá thực tế", "Giá dự báo", "Lệch giá", "Lệch (%)"]}
-        st.dataframe(table, column_config=formats, width="stretch", hide_index=True)
+        show_session_comparison_table(comparison)
     split = "65% / 15% / 20%" if relative else "mốc 2020 và 2022"
     epoch = f" · {int(selection.Best_epoch)} epoch" if model in ("LSTM", "TFT") else ""
     st.caption(f"{model} · Chia theo {split}{epoch} · Nhãn huấn luyện cuối {selection.Last_fit_target:%d/%m/%Y}.")
@@ -683,7 +748,7 @@ model_name = st.sidebar.selectbox("Mô hình dự đoán", session_models if thr
                                   index=0 if three_sessions else 2)
 sources = ["Yahoo Finance tự động", "Tải CSV thủ công"]
 if three_sessions:
-    sources = ["SPY.csv của đồ án", "TSLA 5 năm (bản test)", *sources]
+    sources = ["SPY.csv của đồ án", TSLA_TEST_SOURCE, *sources]
 data_source = st.sidebar.radio("Nguồn dữ liệu", sources)
 
 if data_source == "Yahoo Finance tự động":
@@ -736,11 +801,11 @@ if data_source == "Yahoo Finance tự động":
                 stock_data[ticker] = feat
             except Exception as e:
                 errors.append(f"{ticker}: {e}")
-elif data_source in ("SPY.csv của đồ án", "TSLA 5 năm (bản test)"):
+elif data_source in ("SPY.csv của đồ án", TSLA_TEST_SOURCE):
     if data_source == "SPY.csv của đồ án":
         ticker, source_file = "SPY", Path(__file__).with_name("SPY.csv")
     else:
-        ticker, source_file = "TSLA", Path(__file__).parent / "ket_qua_TSLA" / "TSLA_Yahoo_5y.csv"
+        ticker, source_file = "TSLA", TSLA_RESULTS_DIR / "TSLA_Yahoo_5y.csv"
     try:
         stock_data[ticker] = add_features(load_stock_csv(source_file))
     except (OSError, ValueError) as exc:
@@ -778,7 +843,13 @@ if not selected_tickers:
 
 use_tsla_adjustment = False
 if three_sessions and "TSLA" in selected_tickers:
-    variant = st.sidebar.radio("Pipeline LSTM/TFT cho TSLA", ["Sau điều chỉnh", "Trước điều chỉnh"])
+    variants = ["Sau điều chỉnh", "Trước điều chỉnh"]
+    if data_source == TSLA_TEST_SOURCE and model_name in ("LSTM", "TFT"):
+        variants.insert(0, TSLA_THRESHOLD_VARIANT)
+    variant = st.sidebar.radio("Pipeline LSTM/TFT cho TSLA", variants)
+    if variant == TSLA_THRESHOLD_VARIANT:
+        show_tsla_threshold_comparison(stock_data["TSLA"], model_name)
+        st.stop()
     use_tsla_adjustment = variant == "Sau điều chỉnh"
 
 last_update = datetime.now().strftime("%H:%M:%S %d/%m/%Y")

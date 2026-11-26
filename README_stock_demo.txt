@@ -20,3 +20,5 @@ Chọn phiên gốc trong giai đoạn test để xem đường Giá thực tế
 TSLA_DanhGia_BaPhien.ipynb tái lập hai pipeline trên cùng bản TSLA Yahoo 5 năm đến 24/11/2026. Chọn nguồn “TSLA 5 năm (bản test)” trong demo để dùng đúng snapshot. Nút “Pipeline LSTM/TFT cho TSLA” chọn phiên bản gốc hoặc phiên bản học riêng chiều và biên độ theo biến động 20 phiên. Số liệu test, dự báo từng dòng và biểu đồ được lưu trong ket_qua_TSLA.
 
 README.md tóm tắt thiết kế thí nghiệm và kết quả. Notebook TSLA cũng lưu lưới cấu hình validation, ngưỡng theo balanced accuracy và kết quả test sau hiệu chỉnh trong ket_qua_TSLA.
+
+Để so sánh tác động của ngưỡng, chọn “3 phiên giao dịch”, “TSLA 5 năm (bản test)” và LSTM hoặc TFT. Chế độ “Hiệu chỉnh ngưỡng (so sánh trước–sau)” mở mặc định ngày 14/05/2026 và dùng kết quả test đã lưu. Chọn cả ba phiên hoặc lọc từng phiên để xem giá thực tế, sai số và kết luận đúng chiều.

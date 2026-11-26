@@ -97,7 +97,7 @@ python -m venv .venv
 
 Trong Jupyter hoặc VS Code, chọn Python của `.venv` làm kernel rồi chạy **Run All** cho notebook cần tái lập. Lần chạy kiểm tra dùng Python 3.10 và PyTorch 2.7.1 trên CUDA. PyTorch tự chọn CPU khi CUDA không khả dụng. Thời gian chạy và kết quả số có thể thay đổi theo môi trường.
 
-Trong demo, chọn **3 phiên giao dịch**, nguồn **SPY.csv của đồ án** hoặc **TSLA 5 năm (bản test)**, rồi chọn phiên gốc quá khứ để xem giá thực tế và sai lệch từng mô hình. Có thể chọn riêng +1, +2 hoặc +3. Demo có nguồn Yahoo Finance và tải CSV thủ công. Các thí nghiệm tối ưu sâu và hiệu chỉnh ngưỡng cuối cùng của TSLA được chạy trong notebook. Demo TSLA cho phép chuyển giữa pipeline gốc và pipeline học chiều, biên độ theo biến động.
+Trong demo, chọn **3 phiên giao dịch**, nguồn **SPY.csv của đồ án** hoặc **TSLA 5 năm (bản test)**, rồi chọn phiên gốc quá khứ để xem giá thực tế và sai lệch từng mô hình. Có thể chọn riêng +1, +2 hoặc +3. Demo có nguồn Yahoo Finance và tải CSV thủ công. Với **TSLA 5 năm (bản test)** và mô hình **LSTM** hoặc **TFT**, chọn **Hiệu chỉnh ngưỡng (so sánh trước–sau)**. Demo mở mặc định phiên gốc **14/05/2026** và đọc dự báo test đã lưu từ notebook để hiển thị cả hai phiên bản cùng giá đóng cửa thực tế. Bảng cho biết sai số giá, chiều và kết luận của từng phiên bản ở mỗi bước. [Dự báo dùng trong demo](ket_qua_TSLA/nguong_du_bao_test.csv)
 
 | Tệp | Nội dung |
 |---|---|
