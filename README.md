@@ -63,8 +63,6 @@ Quy trình ba phiên học log-lợi suất và chiều trong cùng hàm loss. C
 
 Quy tắc luôn tăng đạt 53,69%–53,79% đúng chiều. TFT +3 vượt đối chứng này về độ đúng chiều và phát hiện 25 trong 504 phiên giảm thực tế. [Notebook SPY](DA2_StockMarket_SPY_DaSua_CoMarkdown.ipynb) · [Dự báo từng phiên](ket_qua_SPY/du_bao_tung_phien.csv)
 
-![Độ đúng chiều, tỷ lệ phát hiện phiên giảm và RMSE trên SPY](ket_qua_SPY/04_ba_phien_giao_dich.png)
-
 ### 4.3. TSLA · Tối ưu và hiệu chỉnh ngưỡng theo chân trời
 
 Thí nghiệm TSLA đánh giá đầu ra học riêng chiều và biên độ, chuẩn hóa theo biến động 20 phiên. Sau đó, tám cấu hình được thử cho từng mô hình trên hai khối validation. Cấu hình được chọn dùng cửa sổ 10 phiên cho LSTM và 30 phiên cho TFT. Sau khi fit lại, cả hai dự báo tăng trên toàn bộ test với ngưỡng 0.
